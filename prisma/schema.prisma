@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  fullName     String
+  email        String   @unique
+  mobile       BigInt
+  profileImage String?
+  passwordHash String
+  role         UserRole @default(STUDENT)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subscriptions Subscription[]
+}
+
+enum UserRole {
+  STUDENT
+  ADMIN
+}
+
+// ==========================================
+// MUSIC MODEL
+// ==========================================
+
+model Music {
+  id             String      @id @default(uuid()) @db.Uuid
+  musicName      String
+  youtubeUrl     String      @unique
+  youtubeVideoId String      @unique
+  description    String?
+  thumbnail      String?
+  categoryId     String      @db.Uuid
+  status         MusicStatus @default(ACTIVE)
+  isPremium      Boolean     @default(false)
+
+  category Category   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  tags     MusicTag[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([musicName])
+  @@index([categoryId])
+  @@index([status])
+  @@index([isPremium])
+}
+
+enum MusicStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// ==========================================
+// CATEGORY MODEL
+// Supports Main and Child Categories
+// ==========================================
+
+model Category {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String  @unique
+  description String?
+  parentId    String? @db.Uuid
+  isActive    Boolean @default(true)
+
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[] @relation("CategoryHierarchy")
+
+  music Music[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId])
+  @@index([name])
+}
+
+// ==========================================
+// TAG MODEL
+// ==========================================
+
+model Tag {
+  id   String @id @default(uuid()) @db.Uuid
+  name String
+  slug String @unique
+
+  music MusicTag[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}
+
+// ==========================================
+// MUSIC AND TAG MANY-TO-MANY RELATIONSHIP
+// ==========================================
+
+model MusicTag {
+  musicId String @db.Uuid
+  tagId   String @db.Uuid
+
+  music Music @relation(fields: [musicId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([musicId, tagId])
+  @@index([tagId])
+}
+
+
+
+model ContactMessage {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  comment   String   @db.Text
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+
+
+// ==========================================
+// SUBSCRIPTION PLAN MODEL
+// ==========================================
+
+model SubscriptionPlan {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique
+  name           String
+  description    String?
+  monthlyPrice   Int      @default(0) // Price in paise
+  yearlyPrice    Int      @default(0) // Price in paise
+  currency       String   @default("INR")
+  features       Json
+  maxProjects    Int?     // null means unlimited
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+
+  subscriptions Subscription[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([sortOrder])
+}
+
+// ==========================================
+// USER SUBSCRIPTION MODEL
+// ==========================================
+
+model Subscription {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  planId String @db.Uuid
+
+  billingCycle BillingCycle       @default(MONTHLY)
+  status       SubscriptionStatus @default(ACTIVE)
+
+  startedAt         DateTime  @default(now())
+  currentPeriodStart DateTime @default(now())
+  currentPeriodEnd   DateTime?
+
+  cancelAtPeriodEnd Boolean   @default(false)
+  cancelledAt       DateTime?
+
+  // Payment provider information.
+  // These fields will be used when we integrate Razorpay.
+  paymentProvider         String?
+  providerCustomerId      String?
+  providerSubscriptionId  String? @unique
+
+  user User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([planId])
+  @@index([currentPeriodEnd])
+}
+
+// ==========================================
+// SUBSCRIPTION ENUMS
+// ==========================================
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PENDING
+  CANCELLED
+  EXPIRED
+  FAILED
+}
