@@ -1,19 +1,70 @@
 
 import { NextResponse } from "next/server";
+
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { getUserSubscription } from "@/lib/subscription";
 
 export async function GET() {
   try {
+    // Check logged-in user
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Please login to explore music.",
+        },
+        { status: 401 }
+      );
+    }
+
+    // Check subscription
+    const subscription = await getUserSubscription(user.id);
+
+    const hasPremiumAccess =
+      user.role === "ADMIN" || subscription.hasPremiumAccess;
+
+    // Fetch music based on subscription
     const music = await prisma.music.findMany({
-      include: {
+      where: {
+        status: "ACTIVE",
+
+        // Free users only get free music
+        ...(hasPremiumAccess ? {} : { isPremium: false }),
+
         category: {
-          include: {
-            parent: true,
+          isActive: true,
+        },
+      },
+      select: {
+        id: true,
+        musicName: true,
+        youtubeUrl: true,
+        createdAt: true,
+        isPremium: true,
+        category: {
+          select: {
+            id: true,
+            name: true,
+            parent: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
           },
         },
+
         tags: {
-          include: {
-            tag: true,
+          select: {
+            tag: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
           },
         },
       },
@@ -22,35 +73,28 @@ export async function GET() {
       },
     });
 
+    // Format tags for frontend
     const formattedMusic = music.map((item) => ({
-      id: item.id,
-      musicName: item.musicName,
-      youtubeUrl: item.youtubeUrl,
-      createdAt: item.createdAt,
-      category: item.category
-        ? {
-            id: item.category.id,
-            name: item.category.name,
-            parent: item.category.parent
-              ? {
-                  id: item.category.parent.id,
-                  name: item.category.parent.name,
-                }
-              : null,
-          }
-        : null,
-      tags: item.tags.map((musicTag) => ({
-        id: musicTag.tag.id,
-        name: musicTag.tag.name,
-      })),
+      ...item,
+      tags: item.tags.map((musicTag) => musicTag.tag),
     }));
 
-    return NextResponse.json({
-      success: true,
-      music: formattedMusic,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        hasPremiumAccess,
+        totalMusic: formattedMusic.length,
+        music: formattedMusic,
+      },
+      {
+        headers: {
+          "Cache-Control": "private, no-store",
+        },
+      }
+    );
+
   } catch (error) {
-    console.error("Get music API error:", error);
+    console.error("Public music API error:", error);
 
     return NextResponse.json(
       {

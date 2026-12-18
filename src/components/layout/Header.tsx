@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { Cookie } from "next/font/google";
 
 
 
@@ -49,13 +50,30 @@ export default function Header() {
   // }, []);
 
   // Logout function
-  const handleLogout = () => {
-    localStorage.removeItem("weddingbeats_user");
-    sessionStorage.removeItem("weddingbeats_user");
-    
-    setIsProfileOpen(false);
 
-    window.location.href = "/login";
+  const handleLogout = async () => {
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+  
+      const data = await response.json();
+  
+      if (!response.ok) {
+        throw new Error(data.message || "Logout failed.");
+      }
+  
+      // Clear cached user information
+      localStorage.removeItem("weddingbeats_user");
+      sessionStorage.removeItem("weddingbeats_user");
+  
+      // Redirect to login page
+      window.location.href = "/login";
+      setIsProfileOpen(false);
+    } catch (error) {
+      console.error("Logout error:", error);
+      alert("Unable to log out. Please try again.");
+    }
   };
   return (
     <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-[#101010]/95 backdrop-blur-lg">

@@ -37,9 +37,6 @@ const createMusicSchema = z.object({
     .max(1000, "Description cannot exceed 1000 characters.")
     .optional()
     .nullable(),
-
-  // NEW: Premium music option
-  isPremium: z.boolean().optional().default(false),
 });
 
 // ==========================================
@@ -49,6 +46,7 @@ const createMusicSchema = z.object({
 function getYouTubeVideoId(urlString: string): string | null {
   try {
     const url = new URL(urlString);
+
     const hostname = url.hostname.toLowerCase();
 
     const allowedHosts = [
@@ -94,7 +92,7 @@ function getYouTubeVideoId(urlString: string): string | null {
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. Admin authentication
+    // 1. Check admin authentication
 
     const admin = await requireAdmin();
 
@@ -133,7 +131,6 @@ export async function POST(request: NextRequest) {
       categoryId,
       tagIds,
       description,
-      isPremium,
     } = validation.data;
 
     // 4. Extract YouTube video ID
@@ -228,9 +225,6 @@ export async function POST(request: NextRequest) {
         thumbnail: `https://img.youtube.com/vi/${youtubeVideoId}/hqdefault.jpg`,
         categoryId,
 
-        // NEW: Save premium status
-        isPremium,
-
         tags: {
           create: tagIds.map((tagId) => ({
             tag: {
@@ -265,6 +259,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Create music API error:", error);
 
+    // Handle a duplicate URL/video ID race condition.
     if (
       typeof error === "object" &&
       error !== null &&
@@ -290,9 +285,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// ==========================================
-// GET: FETCH ALL MUSIC (ADMIN)
-// ==========================================
 
 export async function GET() {
   try {
@@ -310,11 +302,6 @@ export async function GET() {
         category: {
           include: {
             parent: true,
-          },
-        },
-        tags: {
-          include: {
-            tag: true,
           },
         },
       },
@@ -336,3 +323,5 @@ export async function GET() {
     );
   }
 }
+
+
