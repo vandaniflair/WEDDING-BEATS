@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
         email,
         passwordHash,
         mobile: BigInt(mobile),
-        role: "STUDENT",
+        role: "CUSTOMER",
       },
       select: {
         id: true,

@@ -15,6 +15,8 @@ import {
     SlidersHorizontal,
 } from "lucide-react";
 import { Crown } from "lucide-react";
+import Link from "next/link";
+
 
 type Tag = {
     id: string;
@@ -38,6 +40,27 @@ type MusicItem = {
     category: Category | null;
     tags: Tag[];
     isPremium: boolean;
+};
+
+type ProjectFunctionItem = {
+    id: string;
+    functionName: string;
+    functionDate: string | null;
+};
+
+type EditorProject = {
+    id: string;
+    projectName: string;
+    client: {
+        id: string;
+        name: string;
+    };
+    functions: ProjectFunctionItem[];
+};
+
+type EditorClient = {
+    id: string;
+    name: string;
 };
 
 function getYouTubeId(url: string): string | null {
@@ -86,6 +109,21 @@ export default function MusicPage() {
     const [currentMusic, setCurrentMusic] =
         useState<MusicItem | null>(null);
     const [playerOpen, setPlayerOpen] = useState(false);
+
+    // Add music to project states
+    const [showProjectModal, setShowProjectModal] = useState(false);
+    const [selectedMusic, setSelectedMusic] = useState<MusicItem | null>(null);
+
+    const [projects, setProjects] = useState<EditorProject[]>([]);
+    const [clients, setClients] = useState<EditorClient[]>([]);
+
+    const [selectedProjectId, setSelectedProjectId] = useState("");
+    const [selectedFunctionId, setSelectedFunctionId] = useState("");
+
+    const [projectLoading, setProjectLoading] = useState(false);
+    const [savingMusic, setSavingMusic] = useState(false);
+    const [projectError, setProjectError] = useState("");
+    const [projectSuccess, setProjectSuccess] = useState("");
 
     // Fetch music from the database
     useEffect(() => {
@@ -238,6 +276,127 @@ export default function MusicPage() {
         ? getYouTubeId(currentMusic.youtubeUrl)
         : null;
 
+    async function openAddToProject(item: MusicItem) {
+        setSelectedMusic(item);
+        setShowProjectModal(true);
+
+        setProjects([]);
+        setClients([]);
+        setSelectedProjectId("");
+        setSelectedFunctionId("");
+        setProjectError("");
+        setProjectSuccess("");
+        setProjectLoading(true);
+
+        try {
+            const [projectResponse, clientResponse] = await Promise.all([
+                fetch("/api/editor/projects"),
+                fetch("/api/editor/clients"),
+            ]);
+
+            const projectData = await projectResponse.json();
+            const clientData = await clientResponse.json();
+
+            if (!projectResponse.ok || !projectData.success) {
+                throw new Error(
+                    projectData.message || "Unable to load projects."
+                );
+            }
+
+            if (!clientResponse.ok || !clientData.success) {
+                throw new Error(
+                    clientData.message || "Unable to load clients."
+                );
+            }
+
+            const projectList: EditorProject[] = projectData.projects || [];
+            const clientList: EditorClient[] = clientData.clients || [];
+
+            setProjects(projectList);
+            setClients(clientList);
+
+            if (projectList.length > 0) {
+                setSelectedProjectId(projectList[0].id);
+
+                if (projectList[0].functions.length > 0) {
+                    setSelectedFunctionId(projectList[0].functions[0].id);
+                }
+            }
+        } catch (err) {
+            setProjectError(
+                err instanceof Error
+                    ? err.message
+                    : "Something went wrong."
+            );
+        } finally {
+            setProjectLoading(false);
+        }
+    }
+    function handleProjectChange(projectId: string) {
+        setSelectedProjectId(projectId);
+
+        const project = projects.find((item) => item.id === projectId);
+
+        setSelectedFunctionId(
+            project?.functions?.[0]?.id || ""
+        );
+
+        setProjectError("");
+        setProjectSuccess("");
+    }
+
+    async function handleAddMusicToProject() {
+        if (!selectedMusic) return;
+
+        if (!selectedProjectId) {
+            setProjectError("Please select a project.");
+            return;
+        }
+
+        if (!selectedFunctionId) {
+            setProjectError("Please select a wedding function.");
+            return;
+        }
+
+        try {
+            setSavingMusic(true);
+            setProjectError("");
+            setProjectSuccess("");
+
+            const response = await fetch(
+                `/api/editor/functions/${selectedFunctionId}/music`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        musicId: selectedMusic.id,
+                    }),
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || "Unable to add music to project."
+                );
+            }
+
+            setProjectSuccess(
+                `"${selectedMusic.musicName}" added to the selected function!`
+            );
+        } catch (err) {
+            setProjectError(
+                err instanceof Error
+                    ? err.message
+                    : "Something went wrong."
+            );
+        } finally {
+            setSavingMusic(false);
+        }
+    }
     return (
         <main className="min-h-screen bg-[#101010] pb-44 text-white">
             {/* Hero */}
@@ -297,7 +456,7 @@ export default function MusicPage() {
                             setSelectedMainCategory(e.target.value);
                             setSelectedChildCategory("all");
                         }}
-                        className="rounded-lg border border-white/10 bg-[#1C1C1C] px-4 py-3 text-sm text-white outline-none focus:border-[#D9B76C]"
+                        className="rounded-lg border cursor-pointer border-white/10 bg-[#1C1C1C] px-4 py-3 text-sm text-white outline-none focus:border-[#D9B76C]"
                     >
                         <option value="all">All Main Categories</option>
                         {mainCategories.map((category) => (
@@ -310,7 +469,7 @@ export default function MusicPage() {
                     <select
                         value={selectedChildCategory}
                         onChange={(e) => setSelectedChildCategory(e.target.value)}
-                        className="rounded-lg border border-white/10 bg-[#1C1C1C] px-4 py-3 text-sm text-white outline-none focus:border-[#D9B76C]"
+                        className="rounded-lg border cursor-pointer border-white/10 bg-[#1C1C1C] px-4 py-3 text-sm text-white outline-none focus:border-[#D9B76C]"
                     >
                         <option value="all">All Subcategories</option>
                         {childCategories.map((category) => (
@@ -323,7 +482,7 @@ export default function MusicPage() {
                     <select
                         value={selectedTag}
                         onChange={(e) => setSelectedTag(e.target.value)}
-                        className="rounded-lg border border-white/10 bg-[#1C1C1C] px-4 py-3 text-sm text-white outline-none focus:border-[#D9B76C]"
+                        className="rounded-lg border cursor-pointer border-white/10 bg-[#1C1C1C] px-4 py-3 text-sm text-white outline-none focus:border-[#D9B76C]"
                     >
                         <option value="all">All Tags</option>
                         {allTags.map((tag) => (
@@ -383,7 +542,7 @@ export default function MusicPage() {
                                         <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition group-hover:opacity-100">
                                             <button
                                                 onClick={() => playMusic(item)}
-                                                className="flex h-14 w-14 items-center justify-center rounded-full bg-[#D9B76C] text-black shadow-xl transition hover:scale-110"
+                                                className="flex h-14 w-14 items-center cursor-pointer justify-center rounded-full bg-[#D9B76C] text-black shadow-xl transition hover:scale-110"
                                                 aria-label={`Play ${item.musicName}`}
                                             >
                                                 {isPlaying ? (
@@ -427,10 +586,17 @@ export default function MusicPage() {
 
                                         <button
                                             onClick={() => playMusic(item)}
-                                            className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-[#D9B76C]/40 py-2.5 text-sm font-medium text-[#D9B76C] transition hover:bg-[#D9B76C] hover:text-black"
+                                            className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg cursor-pointer border border-[#D9B76C]/40 py-2.5 text-sm font-medium text-[#D9B76C] transition hover:bg-[#D9B76C] hover:text-black"
                                         >
                                             <Play size={16} fill="currentColor" />
                                             Play Music
+                                        </button>
+                                        <button
+                                            onClick={() => openAddToProject(item)}
+                                            className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg cursor-pointer bg-[#D9B76C] py-2.5 text-xs font-semibold text-black transition hover:bg-[#c8a654]"
+                                        >
+                                            <Music2 size={15} />
+                                            Add to Project
                                         </button>
                                     </div>
                                 </article>
@@ -516,6 +682,260 @@ export default function MusicPage() {
                         >
                             <X size={20} />
                         </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Add Music to Project Modal */}
+            {showProjectModal && selectedMusic && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 px-4 py-6 backdrop-blur-sm">
+                    <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-[#191919] p-6 shadow-2xl">
+
+                        {/* Close Button */}
+                        <button
+                            onClick={() => setShowProjectModal(false)}
+                            className="absolute right-4 top-4 rounded-full p-2 text-gray-400 transition hover:bg-white/10 hover:text-white"
+                        >
+                            <X size={20} />
+                        </button>
+
+                        {/* Heading */}
+                        <div className="mb-6">
+                            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[#D9B76C]/10 text-[#D9B76C]">
+                                <Music2 size={25} />
+                            </div>
+
+                            <h2 className="text-xl font-bold text-white">
+                                Add Music to Project
+                            </h2>
+
+                            <p className="mt-1 text-sm text-gray-400">
+                                Select a wedding project and function.
+                            </p>
+                        </div>
+
+                        {/* Selected Music */}
+                        <div className="mb-6 flex items-center gap-3 rounded-xl border border-white/10 bg-[#222222] p-3">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#D9B76C]/10 text-[#D9B76C]">
+                                <Music2 size={22} />
+                            </div>
+
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-white">
+                                    {selectedMusic.musicName}
+                                </p>
+
+                                <p className="mt-1 text-xs text-gray-500">
+                                    {selectedMusic.category?.name || "Wedding Music"}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Loading */}
+                        {projectLoading && (
+                            <div className="flex items-center justify-center gap-3 py-10 text-sm text-gray-400">
+                                <Loader2 className="animate-spin text-[#D9B76C]" size={22} />
+                                Loading your projects...
+                            </div>
+                        )}
+
+                        {!projectLoading && (
+                            <>
+                                {/* No Clients */}
+                                {clients.length === 0 && (
+                                    <div className="rounded-xl border border-[#D9B76C]/20 bg-[#D9B76C]/5 p-5">
+                                        <h3 className="font-semibold text-white">
+                                            No clients found
+                                        </h3>
+
+                                        <p className="mt-2 text-sm leading-6 text-gray-400">
+                                            You need to create a client first. After that,
+                                            create a wedding project and add its functions.
+                                        </p>
+
+                                        <Link
+                                            href="/editor/clients"
+                                            onClick={() => setShowProjectModal(false)}
+                                            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#D9B76C] px-4 py-2.5 text-sm font-semibold text-black hover:bg-[#c8a654]"
+                                        >
+                                            Create Your First Client
+                                        </Link>
+                                    </div>
+                                )}
+
+                                {/* Clients exist but no projects */}
+                                {clients.length > 0 && projects.length === 0 && (
+                                    <div className="rounded-xl border border-[#D9B76C]/20 bg-[#D9B76C]/5 p-5">
+                                        <h3 className="font-semibold text-white">
+                                            No wedding projects found
+                                        </h3>
+
+                                        <p className="mt-2 text-sm leading-6 text-gray-400">
+                                            You have created clients, but you haven't
+                                            created a wedding project yet. Create a project
+                                            and add its wedding functions first.
+                                        </p>
+
+                                        <Link
+                                            href="/editor/projects"
+                                            onClick={() => setShowProjectModal(false)}
+                                            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#D9B76C] px-4 py-2.5 text-sm font-semibold text-black hover:bg-[#c8a654]"
+                                        >
+                                            Create Wedding Project
+                                        </Link>
+                                    </div>
+                                )}
+
+                                {/* Projects available */}
+                                {projects.length > 0 && (
+                                    <div className="space-y-4">
+
+                                        {/* Project Dropdown */}
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-300">
+                                                Select Project
+                                            </label>
+
+                                            <select
+                                                value={selectedProjectId}
+                                                onChange={(e) =>
+                                                    handleProjectChange(e.target.value)
+                                                }
+                                                className="w-full rounded-lg border border-white/10 bg-[#242424] px-4 py-3 text-sm text-white outline-none focus:border-[#D9B76C]"
+                                            >
+                                                {projects.map((project) => (
+                                                    <option
+                                                        key={project.id}
+                                                        value={project.id}
+                                                    >
+                                                        {project.projectName} - {project.client?.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        {/* Function Dropdown */}
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-300">
+                                                Select Wedding Function
+                                            </label>
+
+                                            <select
+                                                value={selectedFunctionId}
+                                                onChange={(e) =>
+                                                    setSelectedFunctionId(e.target.value)
+                                                }
+                                                disabled={
+                                                    !projects.find(
+                                                        (project) =>
+                                                            project.id === selectedProjectId
+                                                    )?.functions?.length
+                                                }
+                                                className="w-full rounded-lg border border-white/10 bg-[#242424] px-4 py-3 text-sm text-white outline-none focus:border-[#D9B76C] disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                <option value="">
+                                                    Select Wedding Function
+                                                </option>
+
+                                                {projects
+                                                    .find(
+                                                        (project) =>
+                                                            project.id === selectedProjectId
+                                                    )
+                                                    ?.functions?.map((func) => (
+                                                        <option
+                                                            key={func.id}
+                                                            value={func.id}
+                                                        >
+                                                            {func.functionName}
+                                                        </option>
+                                                    ))}
+                                            </select>
+                                        </div>
+
+                                        {/* No functions */}
+                                        {!projects.find(
+                                            (project) =>
+                                                project.id === selectedProjectId
+                                        )?.functions?.length && (
+                                                <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-4">
+                                                    <p className="text-sm text-yellow-300">
+                                                        This project doesn't have any wedding
+                                                        functions yet.
+                                                    </p>
+
+                                                    <Link
+                                                        href={`/editor/projects/${selectedProjectId}`}
+                                                        onClick={() =>
+                                                            setShowProjectModal(false)
+                                                        }
+                                                        className="mt-3 inline-block text-sm font-semibold text-[#D9B76C] hover:underline"
+                                                    >
+                                                        Add Wedding Functions →
+                                                    </Link>
+                                                </div>
+                                            )}
+
+                                        {/* Error */}
+                                        {projectError && (
+                                            <p className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+                                                {projectError}
+                                            </p>
+                                        )}
+
+                                        {/* Success */}
+                                        {projectSuccess && (
+                                            <p className="rounded-lg border border-green-500/20 bg-green-500/10 p-3 text-sm text-green-300">
+                                                {projectSuccess}
+                                            </p>
+                                        )}
+
+                                        {/* Actions */}
+                                        <div className="flex gap-3 pt-2">
+                                            <button
+                                                onClick={() =>
+                                                    setShowProjectModal(false)
+                                                }
+                                                className="flex-1 rounded-lg border border-white/10 py-3 text-sm font-medium text-gray-300 hover:bg-white/5"
+                                            >
+                                                Cancel
+                                            </button>
+
+                                            <button
+                                                onClick={handleAddMusicToProject}
+                                                disabled={
+                                                    savingMusic ||
+                                                    !selectedFunctionId
+                                                }
+                                                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#D9B76C] py-3 text-sm font-bold text-black transition hover:bg-[#c8a654] disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                {savingMusic ? (
+                                                    <>
+                                                        <Loader2
+                                                            size={17}
+                                                            className="animate-spin"
+                                                        />
+                                                        Adding...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Music2 size={17} />
+                                                        Add Music
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Loading/API error */}
+                                {projectError && projects.length === 0 && clients.length > 0 && (
+                                    <p className="mt-4 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+                                        {projectError}
+                                    </p>
+                                )}
+                            </>
+                        )}
                     </div>
                 </div>
             )}
