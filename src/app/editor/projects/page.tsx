@@ -13,6 +13,9 @@ import {
     Eye,
     Trash2,
     Loader2,
+    Share2,
+    Copy,
+    Check,
 } from "lucide-react";
 
 type Project = {
@@ -55,6 +58,12 @@ export default function ProjectsPage() {
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("ALL");
     const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [sharingProjectId, setSharingProjectId] = useState<string | null>(null);
+    const [shareLinks, setShareLinks] = useState<Record<string, string>>({});
+    const [copiedProjectId, setCopiedProjectId] = useState<string | null>(null);
+
+    const [expiryOption, setExpiryOption] = useState("never");
+    const [customExpiryDate, setCustomExpiryDate] = useState("");
 
     const fetchProjects = async () => {
         try {
@@ -126,6 +135,92 @@ export default function ProjectsPage() {
             );
         } finally {
             setDeletingId(null);
+        }
+    };
+
+    const generateShareLink = async (projectId: string) => {
+        try {
+            setSharingProjectId(projectId);
+    
+            let expiresAt: string | null = null;
+    
+            if (expiryOption === "1day") {
+                const date = new Date();
+                date.setDate(date.getDate() + 1);
+                expiresAt = date.toISOString();
+            } else if (expiryOption === "7days") {
+                const date = new Date();
+                date.setDate(date.getDate() + 7);
+                expiresAt = date.toISOString();
+            } else if (expiryOption === "30days") {
+                const date = new Date();
+                date.setDate(date.getDate() + 30);
+                expiresAt = date.toISOString();
+            } else if (expiryOption === "custom") {
+                if (!customExpiryDate) {
+                    alert("Please select a custom expiry date.");
+                    return;
+                }
+    
+                const date = new Date(`${customExpiryDate}T23:59:59`);
+    
+                if (date <= new Date()) {
+                    alert("Please select a future expiry date.");
+                    return;
+                }
+    
+                expiresAt = date.toISOString();
+            }
+    
+            const response = await fetch(
+                `/api/editor/projects/${projectId}/shares`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ expiresAt }),
+                }
+            );
+    
+            const result = await response.json();
+    
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Unable to generate sharing link."
+                );
+            }
+    
+            setShareLinks((previous) => ({
+                ...previous,
+                [projectId]: result.share.shareUrl,
+            }));
+    
+        } catch (error) {
+            alert(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to generate sharing link."
+            );
+        } finally {
+            setSharingProjectId(null);
+        }
+    };
+
+    const copyShareLink = async (projectId: string) => {
+        const link = shareLinks[projectId];
+
+        if (!link) return;
+
+        try {
+            await navigator.clipboard.writeText(link);
+            setCopiedProjectId(projectId);
+
+            setTimeout(() => {
+                setCopiedProjectId(null);
+            }, 2000);
+        } catch {
+            alert("Unable to copy link. Please copy it manually.");
         }
     };
 
@@ -286,13 +381,71 @@ export default function ProjectsPage() {
 
                                 <div className="flex items-center gap-3">
                                     <span
-                                        className={`rounded-full px-3 py-1 text-xs font-medium ${
-                                            statusStyles[project.status] ||
+                                        className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyles[project.status] ||
                                             "bg-gray-500/10 text-gray-400"
-                                        }`}
+                                            }`}
                                     >
                                         {project.status.replace("_", " ")}
                                     </span>
+                                    <div className="flex flex-col gap-2">
+    <label className="text-xs font-medium text-gray-400">
+        Link Expiry
+    </label>
+
+    <select
+        value={expiryOption}
+        onChange={(e) => setExpiryOption(e.target.value)}
+        className="rounded-lg border border-white/10 bg-[#202020] px-3 py-2 text-sm text-white outline-none focus:border-[#D9B76C]"
+    >
+        <option value="never">Never expire</option>
+        <option value="1day">1 day</option>
+        <option value="7days">7 days</option>
+        <option value="30days">30 days</option>
+        <option value="custom">Custom date</option>
+    </select>
+
+    {expiryOption === "custom" && (
+        <input
+            type="date"
+            value={customExpiryDate}
+            min={new Date().toLocaleDateString("en-CA")}
+            onChange={(e) => setCustomExpiryDate(e.target.value)}
+            className="rounded-lg border border-white/10 bg-[#202020] px-3 py-2 text-sm text-white"
+        />
+    )}
+</div>
+                                    <button
+                                        onClick={() => generateShareLink(project.id)}
+                                        disabled={sharingProjectId === project.id}
+                                        title="Generate client sharing link"
+                                        className="inline-flex items-center gap-2 rounded-lg border border-[#D9B76C]/30 px-3 py-2 text-xs font-semibold text-[#D9B76C] hover:bg-[#D9B76C]/10 disabled:opacity-50"
+                                    >
+                                        {sharingProjectId === project.id ? (
+                                            <Loader2 size={15} className="animate-spin" />
+                                        ) : (
+                                            <Share2 size={15} />
+                                        )}
+                                        Share
+                                    </button>
+
+                                    {shareLinks[project.id] && (
+                                        <button
+                                            onClick={() => copyShareLink(project.id)}
+                                            className="inline-flex items-center gap-2 rounded-lg bg-[#D9B76C] px-3 py-2 text-xs font-bold text-black hover:bg-[#c8a654]"
+                                        >
+                                            {copiedProjectId === project.id ? (
+                                                <>
+                                                    <Check size={15} />
+                                                    Copied
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Copy size={15} />
+                                                    Copy Link
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
 
                                     <Link
                                         href={`/editor/projects/${project.id}`}

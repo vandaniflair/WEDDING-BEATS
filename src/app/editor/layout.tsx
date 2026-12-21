@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import EditorShell from "@/components/editor/EditorShell";
 
+export const instant = false;
+
 export default async function EditorLayout({
     children,
 }: {

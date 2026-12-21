@@ -17,6 +17,8 @@ import {
     X,
 } from "lucide-react";
 
+import { Music2 } from "lucide-react";
+
 type Project = {
     id: string;
     projectName: string;
@@ -516,6 +518,17 @@ export default function ProjectDetailsPage() {
                                             </div>
 
                                             <div className="flex gap-2">
+
+                                                {/* Manage Music */}
+    <Link
+        href={`/editor/projects/${projectId}/functions/${item.id}/music`}
+        title="Manage Function Music"
+        className="inline-flex items-center gap-2 rounded-lg bg-[#D9B76C] px-3 py-2 text-xs font-bold text-black hover:bg-[#c8a654]"
+    >
+        <Music2 size={15} />
+        Manage Music
+    </Link>
+    
                                                 <button
                                                     onClick={() => startEditing(item)}
                                                     title="Edit function"
