@@ -1,0 +1,15 @@
+modified:   src/app/(public)/layout.tsx
+        modified:   src/app/(public)/music/page.tsx
+        modified:   src/app/(public)/page.tsx
+        modified:   src/app/admin/layout.tsx
+        modified:   src/app/api/editor/dashboard/route.ts
+        modified:   src/app/api/music/route.ts
+        modified:   src/app/api/subscription/me/route.ts
+        modified:   src/app/editor/layout.tsx
+        modified:   src/app/editor/projects/[id]/page.tsx
+        modified:   src/app/shared/[token]/page.tsx
+        modified:   src/components/editor/EditorShell.tsx
+        modified:   src/components/layout/Footer.tsx
+        modified:   src/components/layout/Header.tsx
+        modified:   src/lib/auth.ts
+        modified:   src/lib/subscription.ts
