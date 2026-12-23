@@ -1,4 +1,4 @@
-
+import { connection } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -9,6 +9,9 @@ async function AdminContent({
 }: {
   children: React.ReactNode;
 }) {
+  // Wait for the incoming request before accessing authentication cookies.
+  await connection();
+
   const user = await requireAdmin();
 
   if (!user) {

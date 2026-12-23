@@ -14,10 +14,12 @@ import {
     LogOut,
     Music2,
     CalendarDays,
+    Eye,
 } from "lucide-react";
 
 type EditorShellProps = {
     children: React.ReactNode;
+    isReadOnly: boolean;
     user: {
         fullName: string;
         email: string;
@@ -50,6 +52,7 @@ const navigation = [
 export default function EditorShell({
     children,
     user,
+    isReadOnly,
 }: EditorShellProps) {
     const pathname = usePathname();
     const router = useRouter();
@@ -177,12 +180,10 @@ export default function EditorShell({
 
     return (
         <div className="min-h-screen bg-[#101010] text-white">
-            {/* Desktop sidebar */}
             <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">
                 {sidebar}
             </aside>
 
-            {/* Mobile sidebar */}
             {mobileMenuOpen && (
                 <div className="fixed inset-0 z-50 lg:hidden">
                     <button
@@ -196,7 +197,6 @@ export default function EditorShell({
                 </div>
             )}
 
-            {/* Main content */}
             <div className="min-h-screen lg:pl-64">
                 <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-white/10 bg-[#171717]/95 px-5 backdrop-blur-md md:px-8">
                     <div className="flex items-center gap-3">
@@ -218,13 +218,42 @@ export default function EditorShell({
                         </div>
                     </div>
 
-                    <div className="hidden items-center gap-2 text-sm text-[#D9B76C] sm:flex">
-                        <CalendarDays size={17} />
-                        Wedding Project Management
+                    <div className="flex items-center gap-2 text-sm">
+                        {isReadOnly ? (
+                            <span className="flex items-center gap-2 rounded-full border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-yellow-400">
+                                <Eye size={16} />
+                                Read-only
+                            </span>
+                        ) : (
+                            <span className="hidden items-center gap-2 text-[#D9B76C] sm:flex">
+                                <CalendarDays size={17} />
+                                Wedding Project Management
+                            </span>
+                        )}
                     </div>
                 </header>
 
                 <main className="p-5 md:p-8">
+                    {isReadOnly && (
+                        <div className="mb-6 rounded-xl border border-yellow-500/30 bg-yellow-500/10 p-4">
+                            <h3 className="font-semibold text-yellow-400">
+                                Read-only access
+                            </h3>
+                            <p className="mt-1 text-sm text-gray-300">
+                                Your paid subscription has expired. You can
+                                view your existing projects, clients and music,
+                                but cannot create or modify content. Renew
+                                your subscription to restore full access.
+                            </p>
+                            <Link
+                                href="/pricing"
+                                className="mt-3 inline-block text-sm font-semibold text-[#D9B76C] hover:underline"
+                            >
+                                View subscription plans →
+                            </Link>
+                        </div>
+                    )}
+
                     {children}
                 </main>
             </div>

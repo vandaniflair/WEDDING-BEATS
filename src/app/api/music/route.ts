@@ -6,9 +6,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { getUserSubscription } from "@/lib/subscription";
 
 export async function GET() {
+  const user = await getCurrentUser();
   try {
     // Check logged-in user
-    const user = await getCurrentUser();
 
     if (!user) {
       return NextResponse.json(

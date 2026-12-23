@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { Cookie } from "next/font/google";
 
 
 
@@ -77,7 +76,7 @@ export default function Header() {
   };
   return (
     <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-[#101010]/95 backdrop-blur-lg">
-      <div className="mx-auto flex min-h-[76px] max-w-[1200px] items-center justify-between gap-6 px-5">
+      <div className="mx-auto flex min-h-[76px] max-w-[1200px] items-center justify-between gap-6 px-5 md:px-0">
 
         {/* Logo */}
         <Link

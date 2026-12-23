@@ -73,7 +73,7 @@ export default function Home() {
         <div className="pointer-events-none absolute -left-40 top-10 h-96 w-96 rounded-full bg-[#D9B76C]/10 blur-[120px]" />
         <div className="pointer-events-none absolute -right-40 bottom-0 h-96 w-96 rounded-full bg-purple-600/10 blur-[120px]" />
 
-        <div className="relative mx-auto grid max-w-[1200px] items-center gap-14 px-5 py-20 md:grid-cols-2 md:py-28">
+        <div className="relative mx-auto grid max-w-[1200px] items-center gap-14 px-5 py-20 md:grid-cols-2 md:py-28 md:px-0">
 
           {/* Hero Content */}
           <div>
@@ -143,7 +143,7 @@ export default function Home() {
           </div>
 
           {/* Hero Visual */}
-          <div className="relative mx-auto w-full max-w-md">
+          <div className="relative mx-auto w-full md:max-w-md">
             <div className="absolute inset-0 rounded-[40px] bg-gradient-to-br from-[#D9B76C]/20 to-purple-900/20 blur-3xl" />
 
             <div className="relative overflow-hidden rounded-[30px] border border-[#D9B76C]/20 bg-gradient-to-br from-[#292319] via-[#191919] to-[#111111] p-7 shadow-2xl sm:p-10">

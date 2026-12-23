@@ -4,19 +4,23 @@ import { jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
 
 export async function getCurrentUser() {
+
+  // Keep cookies() outside try/catch so Next.js can handle
+  // its internal dynamic-rendering signals correctly.
+  const cookieStore = await cookies();
+  const token = cookieStore.get("auth_session")?.value;
+
+  if (!token) {
+    return null;
+  }
+
+  const authSecret = process.env.AUTH_SECRET;
+
+  if (!authSecret) {
+    throw new Error("AUTH_SECRET is not configured.");
+  }
+
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("auth_session")?.value;
-
-    if (!token) {
-      return null;
-    }
-
-    const authSecret = process.env.AUTH_SECRET;
-
-    if (!authSecret) {
-      throw new Error("AUTH_SECRET is not configured.");
-    }
 
     const secret = new TextEncoder().encode(authSecret);
 

@@ -1,6 +1,63 @@
 
 import { prisma } from "@/lib/prisma";
 
+
+
+export async function getEditorSubscriptionAccess(userId: string) {
+  const now = new Date();
+
+  const subscriptions = await prisma.subscription.findMany({
+      where: {
+          userId,
+          status: {
+              in: ["ACTIVE", "CANCELLED", "EXPIRED"],
+          },
+          plan: {
+              code: {
+                  not: "FREE",
+              },
+          },
+      },
+      include: {
+          plan: true,
+      },
+      orderBy: {
+          createdAt: "desc",
+      },
+  });
+
+  // A paid subscription is valid while active, or when
+  // cancellation is scheduled for the end of its paid period.
+  const validSubscription = subscriptions.find((subscription) => {
+      const periodIsValid =
+          subscription.currentPeriodEnd !== null &&
+          subscription.currentPeriodEnd > now;
+
+      return (
+          periodIsValid &&
+          (
+              subscription.status === "ACTIVE" ||
+              (
+                  subscription.status === "CANCELLED" &&
+                  subscription.cancelAtPeriodEnd
+              )
+          )
+      );
+  });
+
+  const hasEverPaidSubscription = subscriptions.length > 0;
+  const hasPaidAccess = Boolean(validSubscription);
+
+  return {
+      hasPaidAccess,
+      hasEverPaidSubscription,
+      isReadOnly: hasEverPaidSubscription && !hasPaidAccess,
+      subscription: validSubscription ?? null,
+  };
+}
+
+
+
 export async function getUserSubscription(userId: string) {
   const now = new Date();
 

@@ -1,5 +1,7 @@
 
 import Link from "next/link";
+export const instant = false;
+import { connection } from "next/server";
 import {
   CalendarDays,
   MapPin,
@@ -116,6 +118,9 @@ export default async function SharedProjectPage({
   params,
 }: PageProps) {
   const { token } = await params;
+
+  // Render this page at request time because its data depends on the share token.
+  await connection();
 
   let project: SharedProject | null = null;
   let errorMessage = "";

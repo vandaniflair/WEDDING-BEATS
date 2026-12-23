@@ -1,10 +1,11 @@
 
 import { NextResponse } from "next/server";
-
+import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
 export async function GET() {
+    await connection();
     try {
         // 1. Check logged-in user
         const user = await getCurrentUser();
